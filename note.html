@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0"/>
+  <title>Secure Note</title>
+  <!-- Telegram Mini App SDK — must be first -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      /* Telegram theme vars with fallbacks for browser testing */
+      --tg-bg:          var(--tg-theme-bg-color, #0b0b0f);
+      --tg-surface:     var(--tg-theme-secondary-bg-color, #111118);
+      --tg-text:        var(--tg-theme-text-color, #e2e2f0);
+      --tg-hint:        var(--tg-theme-hint-color, #6b7280);
+      --tg-link:        var(--tg-theme-link-color, #2dd4bf);
+      --tg-btn:         var(--tg-theme-button-color, #0f766e);
+      --tg-btn-text:    var(--tg-theme-button-text-color, #ffffff);
+
+      /* Vendly brand */
+      --teal:     #2dd4bf;
+      --teal-dim: #0f766e;
+      --red:      #ef4444;
+      --border:   rgba(255,255,255,0.08);
+    }
+
+    html { height: 100%; }
+
+    body {
+      background: var(--tg-bg);
+      color: var(--tg-text);
+      font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+      font-size: 15px;
+      line-height: 1.6;
+      min-height: 100vh;
+      padding-bottom: env(safe-area-inset-bottom);
+      /* Extra bottom padding for Telegram MainButton */
+      padding-bottom: calc(64px + env(safe-area-inset-bottom));
+    }
+
+    /* ── Screens ── */
+    .screen { display: none; padding: 20px 16px; }
+    .screen.active { display: block; }
+
+    /* ── Create screen ── */
+    .page-title {
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .page-sub {
+      font-size: 13px;
+      color: var(--tg-hint);
+      margin-bottom: 20px;
+      line-height: 1.5;
+    }
+    .page-sub strong { color: var(--teal); font-weight: 600; }
+
+    textarea {
+      width: 100%;
+      min-height: 180px;
+      background: var(--tg-surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      color: var(--tg-text);
+      font-family: inherit;
+      font-size: 14px;
+      line-height: 1.7;
+      padding: 14px;
+      resize: vertical;
+      outline: none;
+      -webkit-appearance: none;
+    }
+    textarea::placeholder { color: var(--tg-hint); }
+    textarea:focus { border-color: var(--teal-dim); }
+
+    .options-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+    .options-row label { font-size: 12px; color: var(--tg-hint); white-space: nowrap; }
+
+    select {
+      background: var(--tg-surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--tg-text);
+      font-size: 12px;
+      padding: 6px 10px;
+      outline: none;
+      -webkit-appearance: none;
+      cursor: pointer;
+    }
+
+    .char-count {
+      margin-left: auto;
+      font-size: 11px;
+      color: var(--tg-hint);
+    }
+    .char-count.warn { color: var(--red); }
+
+    /* Privacy pill */
+    .privacy-pill {
+      margin-top: 16px;
+      padding: 12px 14px;
+      background: var(--tg-surface);
+      border-radius: 10px;
+      font-size: 12px;
+      color: var(--tg-hint);
+      line-height: 1.6;
+      border: 1px solid var(--border);
+    }
+    .privacy-pill .dot { color: var(--teal); margin-right: 4px; }
+
+    /* ── Share screen ── */
+    .share-top {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+    .lock-icon {
+      font-size: 42px;
+      display: block;
+      margin-bottom: 10px;
+    }
+    .share-top h2 { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
+    .share-top p  { font-size: 13px; color: var(--tg-hint); }
+
+    .url-card {
+      background: var(--tg-surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      font-size: 11px;
+      color: var(--teal);
+      word-break: break-all;
+      line-height: 1.7;
+      margin-bottom: 12px;
+      user-select: all;
+    }
+
+    .btn {
+      width: 100%;
+      padding: 13px;
+      border: none;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      letter-spacing: 0.2px;
+      transition: opacity 0.15s;
+    }
+    .btn:active { opacity: 0.8; }
+    .btn-teal  { background: var(--teal-dim); color: #fff; }
+    .btn-ghost { background: var(--tg-surface); color: var(--tg-text); margin-top: 10px; }
+
+    .btn-copied { background: #064e3b !important; color: var(--teal) !important; }
+
+    .burn-box {
+      margin-top: 14px;
+      padding: 12px 14px;
+      background: rgba(239,68,68,0.06);
+      border: 1px solid rgba(239,68,68,0.2);
+      border-radius: 10px;
+      font-size: 12px;
+      color: #fca5a5;
+      line-height: 1.5;
+    }
+
+    /* ── View screen ── */
+    .view-top {
+      margin-bottom: 16px;
+    }
+    .view-top h2 { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
+    .view-top p  { font-size: 12px; color: var(--red); }
+
+    .note-body {
+      background: var(--tg-surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      font-size: 14px;
+      line-height: 1.8;
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin-bottom: 14px;
+    }
+
+    .burned-box {
+      padding: 12px 14px;
+      background: var(--tg-surface);
+      border-radius: 10px;
+      font-size: 12px;
+      color: var(--tg-hint);
+      line-height: 1.5;
+    }
+    .burned-box .tick { color: var(--teal); }
+
+    /* ── Gone / Error ── */
+    .center-state {
+      text-align: center;
+      padding: 56px 0;
+    }
+    .state-icon { font-size: 44px; margin-bottom: 14px; display: block; }
+    .center-state h2 { font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+    .center-state p  { font-size: 13px; color: var(--tg-hint); line-height: 1.5; margin-bottom: 24px; }
+
+    /* ── Loading ── */
+    .loading-state {
+      text-align: center;
+      padding: 80px 0;
+      color: var(--tg-hint);
+      font-size: 13px;
+    }
+    .spinner {
+      width: 28px; height: 28px;
+      border: 2px solid var(--border);
+      border-top-color: var(--teal);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      margin: 0 auto 14px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Reply CTA ── */
+    .reply-cta {
+      margin-top: 20px;
+      text-align: center;
+      padding: 16px;
+      border-top: 1px solid var(--border);
+    }
+    .reply-cta p {
+      font-size: 12px;
+      color: var(--tg-hint);
+      margin-bottom: 10px;
+    }
+    .reply-btn {
+      display: inline-block;
+      text-decoration: none;
+      padding: 11px 24px;
+      width: auto;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Loading -->
+  <div class="screen" id="screen-loading">
+    <div class="loading-state">
+      <div class="spinner"></div>
+      Decrypting…
+    </div>
+  </div>
+
+  <!-- Create -->
+  <div class="screen active" id="screen-create">
+    <p class="page-title">Secure Note</p>
+    <p class="page-sub">
+      Encrypted in your device. <strong>Burns after one view.</strong>
+      We can never read it.
+    </p>
+
+    <textarea
+      id="note-input"
+      placeholder="Password, API key, private message…"
+      maxlength="75000"
+      autocomplete="off"
+      autocorrect="off"
+      spellcheck="false"
+    ></textarea>
+
+    <div class="options-row">
+      <label for="expiry">Expires</label>
+      <select id="expiry">
+        <option value="1">1 hour</option>
+        <option value="24" selected>24 hours</option>
+        <option value="72">3 days</option>
+        <option value="168">7 days</option>
+      </select>
+      <span class="char-count" id="char-count">0 / 75,000</span>
+    </div>
+
+    <div class="privacy-pill">
+      <span class="dot">●</span>AES-256-GCM encrypted before leaving your device<br>
+      <span class="dot">●</span>Key never sent to server — lives only in the link<br>
+      <span class="dot">●</span>Deleted from server the moment it's opened
+    </div>
+  </div>
+
+  <!-- Share -->
+  <div class="screen" id="screen-share">
+    <div class="share-top">
+      <span class="lock-icon">🔒</span>
+      <h2>Link ready</h2>
+      <p>Share it. One view — then it's gone forever.</p>
+    </div>
+
+    <div class="url-card" id="share-url"></div>
+
+    <button class="btn btn-teal" id="btn-copy" onclick="copyLink()">Copy link</button>
+    <button class="btn btn-ghost" onclick="resetToCreate()">Create another</button>
+
+    <div class="burn-box">
+      ⚠ One-time link — copy it now. Once opened, the note is permanently deleted.
+    </div>
+  </div>
+
+  <!-- View -->
+  <div class="screen" id="screen-view">
+    <div class="view-top">
+      <h2>🔓 Secure Note</h2>
+      <p>Permanently deleted from our servers after this view.</p>
+    </div>
+    <div class="note-body" id="note-display"></div>
+    <div class="burned-box">
+      <span class="tick">✓ Burned.</span>
+      This note no longer exists on any server.
+      The decryption key was never sent to or stored by us.
+    </div>
+
+    <div class="reply-cta">
+      <p>Want to send a secure reply?</p>
+      <a class="btn btn-teal reply-btn" href="https://t.me/VendlySecureNotesBot" target="_blank">
+        🔒 Create a secure note
+      </a>
+    </div>
+  </div>
+
+  <!-- Already gone -->
+  <div class="screen" id="screen-gone">
+    <div class="center-state">
+      <span class="state-icon">🔥</span>
+      <h2>Already opened or expired</h2>
+      <p>This link has already been used, or the note has expired.<br/>
+         Burn-after-read notes can only be viewed once.</p>
+      <button class="btn btn-teal" onclick="resetToCreate()">Create a new note</button>
+    </div>
+  </div>
+
+  <!-- Decryption error -->
+  <div class="screen" id="screen-error">
+    <div class="center-state">
+      <span class="state-icon">⚠️</span>
+      <h2>Decryption failed</h2>
+      <p>The link may be incomplete or corrupted.<br/>
+         Make sure the full URL including the <code>#</code> was shared.</p>
+      <button class="btn btn-teal" onclick="resetToCreate()">Create a new note</button>
+    </div>
+  </div>
+
+<script>
+// ── Telegram Mini App init ──────────────────────────────────────────────────
+const tg = window.Telegram?.WebApp;
+if (tg) {
+  tg.ready();
+  tg.expand();
+  tg.enableClosingConfirmation();
+}
+
+// ── Config ──────────────────────────────────────────────────────────────────
+// Relative path — works on any domain automatically
+const API_BASE = '/api';
+
+// ── Screen manager ──────────────────────────────────────────────────────────
+function show(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + id).classList.add('active');
+
+  // Sync Telegram MainButton state
+  if (!tg) return;
+  if (id === 'create') {
+    const hasText = document.getElementById('note-input').value.trim().length > 0;
+    if (hasText) {
+      tg.MainButton.setText('Create secure link').show();
+    } else {
+      tg.MainButton.hide();
+    }
+  } else {
+    tg.MainButton.hide();
+  }
+}
+
+// ── Crypto (Web Crypto API — runs in TWA WebView) ───────────────────────────
+
+async function generateKey() {
+  return crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
+}
+
+async function exportKey(key) {
+  const raw = await crypto.subtle.exportKey('raw', key);
+  return btoa(String.fromCharCode(...new Uint8Array(raw)))
+    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+}
+
+async function importKey(b64url) {
+  const b64  = b64url.replace(/-/g, '+').replace(/_/g, '/');
+  const raw  = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  return crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['decrypt']);
+}
+
+async function encrypt(text, key) {
+  const iv      = crypto.getRandomValues(new Uint8Array(12));
+  const encoded = new TextEncoder().encode(text);
+  const ct      = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, encoded);
+  const combined = new Uint8Array(iv.byteLength + ct.byteLength);
+  combined.set(iv, 0);
+  combined.set(new Uint8Array(ct), iv.byteLength);
+  return btoa(String.fromCharCode(...combined));
+}
+
+async function decrypt(b64, key) {
+  const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  const plain = await crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv: bytes.slice(0, 12) },
+    key,
+    bytes.slice(12)
+  );
+  return new TextDecoder().decode(plain);
+}
+
+// ── Create flow ──────────────────────────────────────────────────────────────
+
+const noteInput = document.getElementById('note-input');
+const charCount = document.getElementById('char-count');
+
+noteInput.addEventListener('input', () => {
+  const len = noteInput.value.length;
+  charCount.textContent = len.toLocaleString() + ' / 75,000';
+  charCount.classList.toggle('warn', len > 70000);
+
+  if (tg) {
+    if (len > 0) { tg.MainButton.setText('Create secure link').show(); }
+    else         { tg.MainButton.hide(); }
+  }
+});
+
+async function doCreate() {
+  const text = noteInput.value.trim();
+  if (!text) return;
+
+  if (tg) { tg.MainButton.setText('Encrypting…').showProgress(false); }
+
+  try {
+    const key        = await generateKey();
+    const ciphertext = await encrypt(text, key);
+    const keyStr     = await exportKey(key);
+    const expiryH    = parseInt(document.getElementById('expiry').value, 10);
+
+    const res = await fetch(API_BASE + '/note', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ ciphertext, expires_hours: expiryH }),
+    });
+    if (!res.ok) throw new Error('Server error ' + res.status);
+
+    const { id } = await res.json();
+
+    // Fragment — key NEVER sent to server in this URL construction
+    const shareUrl = `${location.origin}/note/${id}#${keyStr}`;
+    document.getElementById('share-url').textContent = shareUrl;
+
+    if (tg) { tg.MainButton.hideProgress().hide(); }
+    show('share');
+
+  } catch (err) {
+    if (tg) { tg.MainButton.hideProgress().setText('Create secure link'); }
+    tg ? tg.showAlert('Something went wrong. Please try again.') : alert(err.message);
+  }
+}
+
+// Telegram MainButton tap
+if (tg) { tg.MainButton.onClick(doCreate); }
+
+// ── Copy ────────────────────────────────────────────────────────────────────
+
+function copyLink() {
+  const url = document.getElementById('share-url').textContent;
+  const btn = document.getElementById('btn-copy');
+
+  navigator.clipboard.writeText(url).then(() => {
+    btn.textContent = '✓ Copied!';
+    btn.classList.add('btn-copied');
+    setTimeout(() => {
+      btn.textContent = 'Copy link';
+      btn.classList.remove('btn-copied');
+    }, 2500);
+  });
+
+  // Also offer Telegram share via inline switch if in Telegram
+  if (tg && tg.version >= '6.1') {
+    // tg.switchInlineQuery() sends the link back to the Telegram context
+    // Uncomment if you want a "Send via Telegram" flow:
+    // tg.switchInlineQuery(url, ['users']);
+  }
+}
+
+function resetToCreate() {
+  noteInput.value = '';
+  charCount.textContent = '0 / 75,000';
+  show('create');
+}
+
+// ── View flow ────────────────────────────────────────────────────────────────
+
+async function tryView() {
+  const pathMatch = location.pathname.match(/\/note\/([A-Za-z0-9_-]{10,64})$/);
+  if (!pathMatch) return; // Create page
+
+  const noteId = pathMatch[1];
+  const keyStr = location.hash.slice(1);
+
+  if (!keyStr) { show('error'); return; }
+
+  show('loading');
+
+  try {
+    const res = await fetch(API_BASE + '/note/' + noteId);
+    if (res.status === 404) { show('gone'); return; }
+    if (!res.ok) throw new Error('Server error ' + res.status);
+
+    const { ciphertext } = await res.json();
+    const key  = await importKey(keyStr);
+    const text = await decrypt(ciphertext, key);
+
+    document.getElementById('note-display').textContent = text;
+    history.replaceState(null, '', location.pathname); // wipe key from URL bar
+    show('view');
+
+  } catch (err) {
+    console.error(err);
+    show('error');
+  }
+}
+
+// ── Init ────────────────────────────────────────────────────────────────────
+
+(function init() {
+  if (/\/note\/[A-Za-z0-9_-]+$/.test(location.pathname)) {
+    tryView();
+  }
+  // else: create screen already active
+})();
+</script>
+</body>
+</html>

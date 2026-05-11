@@ -1,0 +1,15 @@
+[Unit]
+Description=Secure Notes API
+After=network.target
+
+[Service]
+Type=simple
+User=www-data
+WorkingDirectory=/opt/secure-notes
+EnvironmentFile=/opt/secure-notes/.env
+ExecStart=/opt/secure-notes/venv/bin/uvicorn api:app --host 127.0.0.1 --port 8200 --workers 2
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
